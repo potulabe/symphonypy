@@ -12,7 +12,40 @@ from harmonypy import run_harmony
 from scipy.sparse import issparse
 from sklearn.cluster import KMeans
 
-from scanpy.tools._ingest import Ingest, _DimDict
+from collections.abc import MutableMapping
+from scanpy.tools._ingest import Ingest
+
+try:
+    from scanpy.tools._ingest import _DimDict
+except ImportError:
+    class _DimDict(MutableMapping):
+        def __init__(self, dim, axis=0, vals=None):
+            self._data = {}
+            self._dim = dim
+            self._axis = axis
+            if vals is not None:
+                self.update(vals)
+
+        def __setitem__(self, key, value):
+            if value.shape[self._axis] != self._dim:
+                raise ValueError(
+                    f"Value passed for key {key!r} is of incorrect shape. "
+                    f"Value has shape {value.shape[self._axis]} "
+                    f"for dimension {self._axis} while it should have {self._dim}."
+                )
+            self._data[key] = value
+
+        def __getitem__(self, key):
+            return self._data[key]
+
+        def __delitem__(self, key):
+            del self._data[key]
+
+        def __iter__(self):
+            return iter(self._data)
+
+        def __len__(self):
+            return len(self._data)
 
 logger = logging.getLogger("symphonypy")
 
@@ -429,14 +462,22 @@ class Ingest_sp(Ingest):
             )
             return adata.X
 
-        if self._use_rep in adata.obsm.keys():
+        if isinstance(self._use_rep, str) and self._use_rep in adata.obsm.keys():
             return adata.obsm[self._use_rep]
+
+        if not isinstance(self._use_rep, str):
+            return super()._same_rep()
 
         return adata.X
 
     def _pca(self, n_pcs=None):
-
-        if self._pca_use_hvg:
+        if hasattr(self, "_pca_mask"):
+            use_genes_list = (
+                self._adata_ref.var_names[self._pca_mask]
+                if self._pca_mask is not None
+                else self._adata_ref.var_names
+            )
+        elif getattr(self, "_pca_use_hvg", False):
             use_genes_list = self._adata_ref.var_names[
                 self._adata_ref.var["highly_variable"]
             ]
@@ -459,6 +500,18 @@ class Ingest_sp(Ingest):
         X_pca = np.dot(X, self._pca_basis[:, :n_pcs])
 
         return X_pca
+
+    def to_adata(self, inplace: bool = False) -> AnnData | None:
+        adata = self._adata_new if inplace else self._adata_new.copy()
+
+        adata.obsm.update(self._obsm)
+
+        for key in self._obs:
+            adata.obs[key] = self._obs[key]
+
+        if not inplace:
+            return adata
+        return None
 
 
 def _cluster_maha_dist(

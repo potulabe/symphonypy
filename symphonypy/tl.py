@@ -12,10 +12,9 @@ import numpy as np
 import pandas as pd
 
 from anndata import AnnData
+from importlib.metadata import version as _pkg_version
 from packaging import version
 from sklearn.neighbors import KNeighborsClassifier
-
-from scanpy._compat import pkg_version
 
 from ._utils import (
     _assign_clusters,
@@ -220,7 +219,7 @@ def ingest(
     :type use_rep: str | None, optional
     :return: if ``inplace=False`` returns a copy of ``adata_query`` with additional slots, otherwise adds to ``adata_query``.
     """
-    anndata_version = pkg_version("anndata")
+    anndata_version = version.parse(_pkg_version("anndata"))
     if anndata_version < ANNDATA_MIN_VERSION:
         raise ValueError(
             f"ingest only works correctly with anndata>={ANNDATA_MIN_VERSION} "
@@ -228,7 +227,7 @@ def ingest(
             "`AnnData.concatenate` did not concatenate `.obsm`."
         )
 
-    start = logger.info("running ingest")
+    logger.info("running ingest")
     obs = [obs] if isinstance(obs, str) else obs
     embedding_method = (
         [embedding_method] if isinstance(embedding_method, str) else embedding_method
@@ -244,16 +243,19 @@ def ingest(
     if neighbors_key is None:
         neighbors_key = "neighbors"
     if neighbors_key in adata_ref.uns:
+        params = adata_ref.uns[neighbors_key].get("params", {})
         if use_rep is None:
-            if "use_rep" not in adata_ref.uns[neighbors_key]["params"]:
+            if "use_rep" not in params and "layer" not in params:
                 warnings.warn(
                     "'X_pca' representation will be used for neighbors search in adata_query"
                 )
-                adata_ref.uns[neighbors_key]["params"]["use_rep"] = "X_pca"
-            else:
+                adata_ref.uns[neighbors_key].setdefault("params", {})[
+                    "use_rep"
+                ] = "X_pca"
+            elif "use_rep" in params:
                 logger.info(
                     "'%s' representation will be used for neighbors search in adata_query",
-                    adata_ref.uns[neighbors_key]["params"]["use_rep"],
+                    params["use_rep"],
                 )
 
     ing = Ingest_sp(adata_ref, neighbors_key, use_representation=use_rep)
@@ -272,7 +274,7 @@ def ingest(
     if "rep" in ing._obsm:
         del ing._obsm["rep"]
 
-    return ing.to_adata(inplace)
+    return ing.to_adata(inplace=inplace)
 
 
 def map_embedding(

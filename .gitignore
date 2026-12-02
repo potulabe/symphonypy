@@ -1,26 +1,77 @@
+# Data & Scanpy runtime directories
 data/*
 *.h5ad
 !tests/data/*.h5ad
+*.zarr/
+cache/
+figures/
+write/
+*.pkl
+*.pickle
 
-*.tar.gz
-testing*
-.vscode
-.ipynb_checkpoints
-*.pyc
-*main.py
+# Bytecode & compiled extensions
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
 
-.pytest_cache/
-.coverage
-.coverage.*
-coverage.xml
-htmlcov/
-nosetests.xml
-.tox/
-.benchmarks/
+# Virtual environments
+.venv/
+venv/
+env/
+.env
+.env.*
 
+# Distribution / packaging
 build/
 dist/
 sdist/
 *.egg-info/
 .eggs/
+*.egg
 *.whl
+*.tar.gz
+
+# Testing, coverage & linters
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.hypothesis/
+.tox/
+.nox/
+.benchmarks/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+nosetests.xml
+
+# Notebooks & Sphinx docs generated files
+.ipynb_checkpoints/
+docs/_build/
+docs/*.ipynb
+docs/source/*.ipynb
+docs/source/pp.*.rst
+docs/source/tl.*.rst
+docs/source/symphonypy.*.rst
+
+# R / rpy2 artifacts
+.Rhistory
+.RData
+.Ruserdata
+
+# IDEs, editors & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*~
+*.swp
+*.swo
+*.bak
+*.tmp
+*.log
+
+# Local scratch scripts
+testing*
+*main.py
