@@ -32,6 +32,8 @@ Symphony algorithm:
 5*. Count mapping confidence metrics
 """
 
+__version__ = "0.2.5"
+
 from . import pp
 from . import tl
 from . import datasets

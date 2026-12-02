@@ -1,13 +1,31 @@
 # Configuration file for the Sphinx documentation builder.
 
+import ast
+from pathlib import Path
+import sys
+
+ROOT_DIR = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT_DIR))
+
+try:
+    from symphonypy import __version__
+except ImportError:
+    _init_tree = ast.parse((ROOT_DIR / "symphonypy" / "__init__.py").read_text())
+    __version__ = next(
+        ast.literal_eval(node.value)
+        for node in _init_tree.body
+        if isinstance(node, ast.Assign)
+        and any(isinstance(t, ast.Name) and t.id == "__version__" for t in node.targets)
+    )
+
 # -- Project information
 
 project = "Symphonypy"
 copyright = "2023, Petrova, Isaev"
 authors = "Petrova, Isaev"
 
-release = "0.2.2"
-version = "0.2.2"
+release = __version__
+version = __version__
 
 # -- General configuration ------------------------------------------------
 
