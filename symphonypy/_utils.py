@@ -434,6 +434,81 @@ class Ingest_sp(Ingest):
 
         super().__init__(*args, **kwargs)
 
+    def _init_pynndescent(self, distances, *args, **kwargs):
+        if args or kwargs:
+            return super()._init_pynndescent(distances, *args, **kwargs)
+
+        from pynndescent import NNDescent
+
+        first_col = np.arange(distances.shape[0])[:, None]
+        init_indices = np.hstack((first_col, np.stack(distances.tolil().rows)))
+
+        self._nnd_idx = NNDescent(
+            data=self._rep,
+            metric=self._metric,
+            metric_kwds=self._metric_kwds,
+            n_neighbors=self._n_neighbors,
+            init_graph=init_indices,
+            random_state=self._neigh_random_state,
+        )
+
+        # Needed only for legacy pynndescent (<0.6); in pynndescent >=0.8 n_search_trees is None
+        if getattr(self._nnd_idx, "n_search_trees", None) is not None:
+            from pynndescent.rp_trees import make_forest
+            from sklearn.utils import check_random_state
+
+            current_random_state = check_random_state(self._nnd_idx.random_state)
+            self._nnd_idx._rp_forest = make_forest(
+                self._nnd_idx._raw_data,
+                self._nnd_idx.n_neighbors,
+                self._nnd_idx.n_search_trees,
+                self._nnd_idx.leaf_size,
+                self._nnd_idx.rng_state,
+                current_random_state,
+                self._nnd_idx.n_jobs,
+                self._nnd_idx._angular_trees,
+            )
+
+    def _init_umap(self, adata, *args, **kwargs):
+        if args or kwargs:
+            return super()._init_umap(adata, *args, **kwargs)
+
+        from inspect import signature
+        from umap import UMAP
+
+        compat = (
+            {"compatibility_layout": True}
+            if "compatibility_layout" in signature(UMAP).parameters
+            else {}
+        )
+        self._umap = UMAP(
+            **compat,
+            metric=self._metric,
+            random_state=adata.uns["umap"]["params"].get("random_state", 0),
+            n_jobs=1,
+        )
+
+        self._umap._initial_alpha = self._umap.learning_rate
+        self._umap._raw_data = self._rep
+        self._umap.knn_dists = None
+
+        self._umap._validate_parameters()
+
+        self._umap.embedding_ = adata.obsm["X_umap"]
+        self._umap._sparse_data = issparse(self._rep)
+        self._umap._small_data = self._rep.shape[0] < 4096
+        self._umap._metric_kwds = self._metric_kwds
+
+        self._umap._n_neighbors = self._n_neighbors
+        self._umap.n_neighbors = self._n_neighbors
+
+        self._umap._knn_search_index = self._nnd_idx
+
+        self._umap._a = adata.uns["umap"]["params"]["a"]
+        self._umap._b = adata.uns["umap"]["params"]["b"]
+
+        self._umap._input_hash = None
+
     def fit(self, adata_new: AnnData):
         self._obs = pd.DataFrame(index=adata_new.obs.index)
         self._obsm = _DimDict(adata_new.n_obs, axis=0)
